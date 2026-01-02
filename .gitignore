@@ -1,0 +1,11 @@
+/.build
+/replicamonitor
+/.release
+/.tarballs
+
+*.tar.gz
+*.test
+*-stamp
+.idea
+*.iml
+/vendor
