@@ -1,0 +1,61 @@
+# Two replication topologies for validation:
+#   async    : source -> async-replica       (no ack required)
+#   semi-sync : source -> semisync-replica    (source waits for replica ack)
+#
+# Semi-sync is enabled at runtime via examples/setup-semisync.sql, which installs
+# the rpl_semi_sync plugins and sets rpl_semi_sync_source_enabled /
+# rpl_semi_sync_replica_enabled. See docs/failure-scenarios.md.
+services:
+  mysql-source:
+    image: mysql:8.4
+    command:
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --rpl-semi-sync-source-timeout=10000
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: app
+    ports:
+      - "3307:3306"
+
+  mysql-async-replica:
+    image: mysql:8.4
+    command:
+      - --server-id=2
+      - --relay-log=mysql-relay-bin
+      - --read-only=ON
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: app
+    ports:
+      - "3308:3306"
+    depends_on:
+      - mysql-source
+
+  mysql-semisync-replica:
+    image: mysql:8.4
+    command:
+      - --server-id=3
+      - --relay-log=mysql-relay-bin
+      - --read-only=ON
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: app
+    ports:
+      - "3309:3306"
+    depends_on:
+      - mysql-source
+
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    volumes:
+      - ./examples/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
